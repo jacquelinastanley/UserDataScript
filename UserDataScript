@@ -19,7 +19,7 @@ git clone https://github.com/pravinmishraaws/my-react-app.git
 cd my-react-app
 
 # Modify App.js with your custom info
-sed -i 's|<h2>Deployed by:.*</h2>|<h2>Deployed by:<strong>Jacquelina Shalinie Stanley</strong></h2>|' src/App.js
+sed -i 's|<h2>Deployed by:.*</h2>|<h2>Deployed by:<strong>YOUR NAME HERE</strong></h2>|' src/App.js
 sed -i 's|<p>Date:.*</p>|<p>Date:<strong>15/7/2026</strong></p>|' src/App.js
 
 # Install app dependencies and build

@@ -1,0 +1,45 @@
+#!/bin/bash
+
+set -euxo pipefail
+
+exec > >(tee /var/log/user-data.log | logger -t user-data -s 2>/dev/console) 2>&1
+
+apt-get update -y
+apt-get install -y nginx git
+
+rm -rf /opt/Pravin-Mishra-Portfolio
+
+git clone \
+https://github.com/pravinmishraaws/Pravin-Mishra-Portfolio.git \
+/opt/Pravin-Mishra-Portfolio
+
+test -f /opt/Pravin-Mishra-Portfolio/index.html
+
+rm -rf /var/www/html/*
+cp -a /opt/Pravin-Mishra-Portfolio/. /var/www/html/
+
+chown -R www-data:www-data /var/www/html
+find /var/www/html -type d -exec chmod 755 {} \;
+find /var/www/html -type f -exec chmod 644 {} \;
+
+cat > /etc/nginx/sites-available/default <<'EOF'
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+
+    server_name _;
+
+    root /var/www/html;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+EOF
+
+nginx -t
+systemctl enable nginx
+systemctl restart nginx
+
+curl --fail --retry 5 --retry-delay 3 http://localhost/

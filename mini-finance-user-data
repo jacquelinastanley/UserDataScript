@@ -1,0 +1,83 @@
+#!/bin/bash
+
+# Exit immediately if a command fails, treat unset variables as errors,
+# print commands as they execute, and fail pipelines if any command fails.
+set -euxo pipefail
+
+# Send all user data output to a log file and the EC2 system console.
+exec > >(tee /var/log/user-data.log | logger -t user-data -s 2>/dev/console) 2>&1
+
+# Update the Ubuntu package list.
+apt-get update -y
+
+# Install Nginx, Git, and curl.
+apt-get install -y nginx git curl
+
+# Remove any previous copy of the Mini Finance repository.
+rm -rf /opt/mini_finance
+
+# Clone the Mini Finance website repository into /opt.
+git clone \
+https://github.com/pravinmishraaws/mini_finance.git \
+/opt/mini_finance
+
+# Confirm that the main website file exists.
+# The script will stop here if index.html is missing.
+test -f /opt/mini_finance/index.html
+
+# Remove the default Nginx website files.
+rm -rf /var/www/html/*
+
+# Copy all Mini Finance website files into the Nginx document root.
+cp -a /opt/mini_finance/. /var/www/html/
+
+# Remove Git repository metadata from the publicly served directory.
+rm -rf /var/www/html/.git
+
+# Set Nginx as the owner of the website files.
+chown -R www-data:www-data /var/www/html
+
+# Set directory permissions to 755.
+find /var/www/html -type d -exec chmod 755 {} \;
+
+# Set file permissions to 644.
+find /var/www/html -type f -exec chmod 644 {} \;
+
+# Replace the default Nginx server configuration.
+cat > /etc/nginx/sites-available/default <<'EOF'
+server {
+    # Listen for HTTP traffic on IPv4 port 80.
+    listen 80 default_server;
+
+    # Listen for HTTP traffic on IPv6 port 80.
+    listen [::]:80 default_server;
+
+    # Accept requests sent to the EC2 public IP or any hostname.
+    server_name _;
+
+    # Define the directory containing the Mini Finance website files.
+    root /var/www/html;
+
+    # Use index.html as the default page.
+    index index.html;
+
+    location / {
+        # Serve the requested file or directory.
+        # Return 404 if the requested resource does not exist.
+        try_files $uri $uri/ =404;
+    }
+}
+EOF
+
+# Validate the Nginx configuration before restarting the service.
+nginx -t
+
+# Configure Nginx to start automatically when the EC2 instance boots.
+systemctl enable nginx
+
+# Restart Nginx so the new website and configuration are loaded.
+systemctl restart nginx
+
+# Test the deployment locally.
+# Retry up to 5 times with a 3-second delay if Nginx is still starting.
+curl --fail --retry 5 --retry-delay 3 http://localhost/

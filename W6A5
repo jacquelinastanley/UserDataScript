@@ -1,0 +1,59 @@
+Replace these four values first:
+
+YOUR_DB_ENDPOINT
+YOUR_DB_USERNAME
+YOUR_DB_PASSWORD
+YOUR_DB_NAME
+
+Example:
+
+#!/bin/bash
+set -euxo pipefail
+
+exec > >(tee /var/log/user-data.log | logger -t user-data -s 2>/dev/console) 2>&1
+
+# Update packages
+apt-get update -y
+
+# Install Apache, PHP and MySQL support
+apt-get install -y \
+apache2 \
+php \
+php-mysql \
+php-curl \
+php-gd \
+php-xml \
+php-mbstring \
+libapache2-mod-php \
+wget \
+unzip
+
+# Download WordPress
+cd /tmp
+wget -q https://wordpress.org/latest.zip
+unzip -q latest.zip
+
+# Clear Apache document root
+rm -rf /var/www/html/*
+
+# Deploy WordPress
+cp -a /tmp/wordpress/. /var/www/html/
+
+# Configure permissions
+chown -R www-data:www-data /var/www/html
+find /var/www/html -type d -exec chmod 755 {} \;
+find /var/www/html -type f -exec chmod 644 {} \;
+
+# Create WordPress configuration
+cd /var/www/html
+cp wp-config-sample.php wp-config.php
+
+# Configure RDS connection
+sed -i "s/database_name_here/YOUR_DB_NAME/" wp-config.php
+sed -i "s/username_here/YOUR_DB_USERNAME/" wp-config.php
+sed -i "s/password_here/YOUR_DB_PASSWORD/" wp-config.php
+sed -i "s/localhost/YOUR_DB_ENDPOINT/" wp-config.php
+
+# Enable Apache
+systemctl enable apache2
+systemctl restart apache2
